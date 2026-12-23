@@ -23,13 +23,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.shalatku.ui.theme.ShalatkuTheme
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.fillMaxWidth
+import com.example.shalatku.ui.theme.UiiBlue
+import kotlin.math.cos
+import kotlin.math.sin
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 
 /**
  * @author      masjohncook
@@ -59,12 +67,12 @@ fun QiblaScreen(direction: Double?, modifier: Modifier = Modifier) {
             if (direction != null) "${direction.roundToInt()}\u00B0 from true North" else "Loading direction...",
             style = MaterialTheme.typography.bodyLarge
         )
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             CompassFace(qiblaDirection = direction ?: 0.0, deviceHeading = heading)
         }
         Text(
             "Hold the phone flat. The arrow points toward the Qibla once the compass " +
-                "sensor has a reading.",
+                    "sensor has a reading.",
             style = MaterialTheme.typography.bodySmall
         )
     }
@@ -87,23 +95,54 @@ fun QiblaScreen(direction: Double?, modifier: Modifier = Modifier) {
  */
 @Composable
 private fun CompassFace(qiblaDirection: Double, deviceHeading: Float, modifier: Modifier = Modifier) {
+    val textMeasurer = rememberTextMeasurer()
+    val lColor = MaterialTheme.colorScheme.onSurface
     Box(modifier.size(260.dp), contentAlignment = Alignment.Center) {
         // Rotating the whole face by -heading is the one piece of math described in
         // QiblaScreen's doc comment above; everything drawn inside is at a fixed angle.
         Canvas(Modifier.fillMaxSize().rotate(-deviceHeading)) {
             val radius = size.minDimension / 2f
             val center = Offset(size.width / 2f, size.height / 2f)
-            drawCircle(color = Color.Gray, radius = radius, center = center, style = Stroke(width = 4f))
-
             // TODO(Exam Task 2): draw the N/E/S/W labels around this circle.
             // Hint: a TextMeasurer (rememberTextMeasurer() above the Canvas, then
             // drawText(textLayoutResult, topLeft)) and the angles 0/90/180/270
             // degrees (remember to offset by -90 so 0 degrees points up, not right).
+            drawCircle(color = lColor.copy(alpha = 0.65f), radius = radius - 2f,
+                center = center, style = Stroke(width = 3f))
+            drawCircle(color = lColor.copy(alpha = 0.15f), radius = radius * 0.72f,
+                center = center, style = Stroke(width = 2f))
+
+            val labelStyle = TextStyle(color = lColor, fontSize = 17.sp, textAlign = TextAlign.Center)
+            listOf("N" to 0.0, "E" to 90.0, "S" to 180.0, "W" to 270.0).forEach { (label, angle) ->
+                val radians = Math.toRadians(angle - 90.0)
+                val labelCenter = Offset(
+                    center.x + (radius - 24.dp.toPx()) * cos(radians).toFloat(),
+                    center.y + (radius - 24.dp.toPx()) * sin(radians).toFloat()
+                )
+                val measured = textMeasurer.measure(label, labelStyle)
+                drawText(measured, topLeft = Offset(
+                    labelCenter.x - measured.size.width / 2f,
+                    labelCenter.y - measured.size.height / 2f
+                ))
+            }
 
             // TODO(Exam Task 2): draw the Qibla arrow from `center` to a point at
             // angle `qiblaDirection` on this circle, using drawLine + drawCircle for
             // the arrowhead. Use UiiBlue (import com.example.shalatku.ui.theme.UiiBlue)
             // for the arrow color, not red.
+            val radian = Math.toRadians(qiblaDirection - 90.0)
+            val arahX = cos(radian).toFloat()
+            val arahY = sin(radian).toFloat()
+            val panah = Offset(center.x + radius * 0.65f * arahX,
+                center.y + radius * 0.65f * arahY)
+            drawLine(UiiBlue, center, panah, strokeWidth = 6.dp.toPx())
+            val panjangUjung = Offset(panah.x - 20.dp.toPx() * arahX, panah.y - 20.dp.toPx() * arahY)
+            val ujungPanah = 8.dp.toPx()
+            drawLine(UiiBlue, panah, Offset(panjangUjung.x - ujungPanah * arahY,
+                panjangUjung.y + ujungPanah * arahX), strokeWidth = 5.dp.toPx())
+            drawLine(UiiBlue, panah, Offset(panjangUjung.x + ujungPanah * arahY,
+                panjangUjung.y - ujungPanah * arahX), strokeWidth = 5.dp.toPx())
+            drawCircle(UiiBlue, radius = 5.dp.toPx(), center = center)
         }
     }
 }
